@@ -308,7 +308,7 @@ footer{padding-block:0 40px;color:var(--muted);font-size:13px}
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><div style="position:relative" id="dlgInner"></div></dialog>
 
-<script src="ncpconv.js"></script>
+<script src="ncpconv.js?v=4"></script>
 <script>
 (function(){
 const CHIP={all:'All looks',K:'Kodak',F:'Fuji',O:'Other film',B:'Black & white',X:'Cinematic & moody',L:'Flat & log',M:'Camera looks',C:'Converted from Z',T:'Curves & tests',G:'Nikon colour grading'};
@@ -448,6 +448,7 @@ function norm(data){
     raw:{n:m.n,f:m.f,fmt:'NP3',col:'Your files',by:'You'},wbShift:false,url:null,hay:(m.n+' '+m.f+' your files mine').toLowerCase()}));
   b.forEach(p=>{const c=CONVERTED[p.raw.f];if(c){p.conv=c;p.name=c.title||p.name;p.by=c.by||p.by;p.hay+=' '+c.hay;p.tags=p.tags.concat(c.tags||[])}});
   const all=a.concat(b);
+  a.forEach(p=>{if(p.raw.alt!=null){p.alt=b.find(g=>g.id==='g:'+p.raw.alt);if(p.alt)p.hay+=' zip-ready auto '+p.alt.name.toLowerCase()}});
   all.forEach(p=>{p.suit=suitOf(p);p.scene=p.suit?(p.suit==='bw'&&/portra|portrait|face|skin/i.test(p.name)?'portrait':SCENES[p.suit].photo):null;if(p.suit)p.hay+=' '+SCENES[p.suit].label.toLowerCase()});
   return all;
 }
@@ -513,7 +514,7 @@ function readout(p){
 }
 function badges(p){
   const out=[];
-  if(p.ready)out.push('<span class="badge b-ok">D300s ready</span>');else if(p.conv)out.push('<span class="badge b-ok">NCP made for you</span>');else out.push('<span class="badge b-warn">Auto-converts to NCP</span>');
+  if(p.ready)out.push('<span class="badge b-ok">D300s ready</span>'+(p.src==='piccon'?(p.alt?'<span class="badge b-ok">Zip-ready</span>':'<span class="badge b-warn">piccon.app only</span>'):''));else if(p.conv)out.push('<span class="badge b-ok">NCP made for you</span>');else out.push('<span class="badge b-warn">Auto-converts to NCP</span>');
   if(p.wbShift)out.push('<span class="badge b-amber">WB '+esc(p.raw.wbv||'shift')+'</span>');
   if(p.base==='Portrait')out.push('<span class="badge b-plain">Needs Portrait base</span>');
   return out.join('');
@@ -600,12 +601,12 @@ function renderPlan(){
 }
 function slotName(i){return 'PICCON'+String(i+1).padStart(2,'0')+'.NCP'}
 /* files the site can fetch itself: converted NCPs (same site) and NCPs on GitHub */
-function fileUrl(p){if(p.conv)return 'ncp/'+p.conv.file;if(p.src==='github')return p.raw.raw;return null}
+function fileUrl(p){if(p.alt)return p.alt.raw.raw;if(p.conv)return 'ncp/'+p.conv.file;if(p.src==='github')return p.raw.raw;return null}
 /* fetch a profile as a D300s-ready NCP, converting NP3 in the browser */
 async function getNcp(p){
   const r=await fetch(fileUrl(p));if(!r.ok)throw new Error(p.name);
   const u=new Uint8Array(await r.arrayBuffer());
-  if(p.conv||p.fmt==='NCP')return {data:u,exact:true,notes:[]};
+  if(!p.alt&&(p.conv||p.fmt==='NCP'))return {data:u,exact:true,notes:[]};
   const o=NCPConv.convert(u);return {data:o.ncp,exact:o.exact,notes:o.notes};
 }
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
@@ -666,7 +667,8 @@ function openDlg(p){
     if(r.det)body+=`<p class="note" style="color:var(--muted)">${esc(r.det)}</p>`;
     if(p.wbShift)body+=`<div class="callout">Set white balance on the camera to <b>${esc(r.wbv)}</b>. The look depends on it, and an NCP file can't store white balance.</div>`;
     if(r.base==='Portrait')body+=`<div class="callout">This profile is built on the Portrait base. On D300-era bodies that is an optional Nikon Picture Control, so install it before loading this file.</div>`;
-    body+=`<div class="actions"><a class="btn btn-primary" href="${esc(p.url)}" target="_blank" rel="noopener">Open on piccon.app to download</a><a class="btn btn-link" href="https://piccon.app/editor" target="_blank" rel="noopener">Tune in editor</a><button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
+    if(p.alt)body+=`<div class="callout"><b>Zip-ready.</b> The creator's original NP3 (<i>${esc(p.alt.name)}</i>) is on GitHub, so <b>Download .NCP</b> and <b>Download card</b> convert it here. piccon.app hand-tunes its own version, so the two can differ slightly.</div><p class="note" id="convResult" hidden></p>`;
+    body+=`<div class="actions">${p.alt?`<button class="btn btn-primary" type="button" data-dl="${esc(p.id)}">Download .NCP</button>`:''}<a class="btn ${p.alt?'btn-link':'btn-primary'}" href="${esc(p.url)}" target="_blank" rel="noopener">${p.alt?'piccon.app version':'Open on piccon.app to download'}</a><a class="btn btn-link" href="https://piccon.app/editor" target="_blank" rel="noopener">Tune in editor</a><button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
   }else{
     body+=`<div class="kv"><div><small>Format</small><span>.${esc(r.fmt)}</span></div><div><small>Collection</small><span>${esc(r.col)}</span></div>${r.by?`<div><small>Creator</small><span>${esc(r.by)}</span></div>`:''}</div>`;
     body+=`<p class="note">File <code>${esc(r.f)}</code>${r.sub?' in '+esc(r.sub):''}.</p>`;
@@ -736,7 +738,7 @@ $('#sort').addEventListener('change',e=>{state.sort=e.target.value;render()});
 $('#moreBtn').addEventListener('click',()=>{state.limit+=60;render()});
 $('#chips').innerHTML=Object.entries(CHIP).map(([k,v])=>`<button type="button" class="chip" data-chip="${k}" aria-pressed="${k==='all'}">${v}</button>`).join('');
 
-fetch('profiles.json').then(r=>r.json()).then(data=>{
+fetch('profiles.json?v=4').then(r=>r.json()).then(data=>{
   ALL=norm(data);restorePhoto();
   const cnt={};ALL.forEach(p=>{if(p.suit)cnt[p.suit]=(cnt[p.suit]||0)+1});
   $('#suit').insertAdjacentHTML('beforeend',Object.entries(SCENES).map(([k,v])=>`<option value="${k}">${esc(v.label)} (${cnt[k]||0})</option>`).join(''));
