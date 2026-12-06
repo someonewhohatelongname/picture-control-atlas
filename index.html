@@ -116,6 +116,7 @@ dialog::backdrop{background:rgba(8,12,11,.55)}
 .kv div{background:var(--lcd);color:var(--lcd-ink);border-radius:6px;padding:8px 10px;font-family:var(--f-mono)}
 .kv small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 .kv span{font-size:16px;font-variant-numeric:tabular-nums}
+.getlist{margin:8px 0 0;padding-left:20px;font-size:14px}.getlist li{margin:4px 0}.getlist span{display:block;color:var(--muted);font-size:13px}
 .note{font-size:14px;line-height:1.55;color:var(--ink);max-width:70ch}
 .callout{border-left:3px solid var(--amber);background:var(--amber-bg);padding:10px 12px;border-radius:0 6px 6px 0;font-size:14px}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -229,7 +230,10 @@ footer{padding-block:0 40px;color:var(--muted);font-size:13px}
       <p>Pick up to 9 NCP profiles. The D300s has 9 custom slots (C-1 to C-9). Use <b>Add to card</b> in any profile.</p>
       <ol class="slots" id="slots"></ol>
       <div class="tree" id="tree" style="margin-top:10px"></div>
-      <p style="margin-top:8px">Each file must be named PICCON01.NCP to PICCON99.NCP, with no two the same. piccon.app's editor lets you set the slot number before you download.</p>
+      <div class="actions" style="margin-top:10px"><button class="btn btn-primary" id="zipBtn" type="button" disabled>Download card (.zip)</button></div>
+      <p class="note" id="zipNote" style="margin-top:6px"></p>
+      <div id="getList"></div>
+      <p style="margin-top:8px">Each file must be named PICCON01.NCP to PICCON99.NCP, with no two the same.</p>
     </div>
     <div class="panel">
       <h2>Loading on a D300s</h2>
@@ -581,7 +585,46 @@ function savePlan(){try{localStorage.setItem('pca-plan',JSON.stringify(plan))}ca
 function renderPlan(){
   const items=plan.map(id=>ALL.find(p=>p.id===id)).filter(Boolean);
   $('#slots').innerHTML=Array.from({length:9},(_,i)=>{const p=items[i];return `<li><span class="sn">C-${i+1}</span><span class="nm">${p?esc(p.name):'<span style="color:var(--muted)">empty</span>'}</span>${p?`<button class="x" type="button" data-rm="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">×</button>`:''}</li>`}).join('');
-  $('#tree').textContent='CARD/\n└── NIKON/\n    └── CUSTOMPC/\n'+(items.length?items.map((p,i)=>'        '+(i===items.length-1?'└── ':'├── ')+'PICCON'+String(i+1).padStart(2,'0')+'.NCP  '+p.name).join('\n'):'        (add profiles to fill this)');
+  $('#tree').textContent='CARD/\n└── NIKON/\n    └── CUSTOMPC/\n'+(items.length?items.map((p,i)=>'        '+(i===items.length-1?'└── ':'├── ')+slotName(i)+'  '+p.name).join('\n'):'        (add profiles to fill this)');
+  const inZip=items.filter(fileUrl),manual=items.map((p,i)=>[p,i]).filter(([p])=>!fileUrl(p));
+  $('#zipBtn').disabled=!inZip.length;
+  $('#zipNote').innerHTML=!items.length?'':inZip.length===items.length?`All ${items.length} files go in the zip, already named for their slots.`:inZip.length?`${inZip.length} of ${items.length} go in the zip. Get the rest from piccon.app:`:'These all come from piccon.app, which makes each file in its own page. Get each one there:';
+  $('#getList').innerHTML=manual.length?'<ol class="getlist">'+manual.map(([p,i])=>`<li><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a><span>save as <code>${slotName(i)}</code></span></li>`).join('')+'</ol>':'';
+}
+function slotName(i){return 'PICCON'+String(i+1).padStart(2,'0')+'.NCP'}
+/* files the site can fetch itself: converted NCPs (same site) and NCPs on GitHub */
+function fileUrl(p){if(p.conv)return 'ncp/'+p.conv.file;if(p.src==='github'&&p.fmt==='NCP')return p.raw.raw;return null}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+/* minimal stored (uncompressed) zip */
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const f of files){
+    const name=enc.encode(f.name),d=f.data,crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,name.length,true);
+    parts.push(h.buffer,name,d);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,name);off+=30+name.length+d.length;
+  }
+  const csize=cen.reduce((s,b)=>s+(b.byteLength),0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
+  return new Blob(parts.concat(cen,[e.buffer]),{type:'application/zip'});
+}
+async function downloadCard(){
+  const btn=$('#zipBtn'),items=plan.map(id=>ALL.find(p=>p.id===id)).filter(Boolean);
+  btn.disabled=true;btn.textContent='Preparing…';
+  try{
+    const files=[];
+    for(let i=0;i<items.length;i++){const u=fileUrl(items[i]);if(!u)continue;
+      const r=await fetch(u);if(!r.ok)throw new Error(items[i].name);
+      files.push({name:'NIKON/CUSTOMPC/'+slotName(i),data:new Uint8Array(await r.arrayBuffer())})}
+    const list=items.map((p,i)=>slotName(i)+'  C-'+(i+1)+'  '+p.name+(fileUrl(p)?'':'  (get from '+p.url+' and save it under this name)')).join('\r\n');
+    files.push({name:'CARD-PLAN.txt',data:new TextEncoder().encode('Copy the NIKON folder to the root of your card.\r\n\r\n'+list+'\r\n')});
+    const a=document.createElement('a');a.href=URL.createObjectURL(makeZip(files));a.download='picture-controls-card.zip';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    btn.textContent='Download card (.zip)';
+  }catch(e){btn.textContent='Couldn\'t get '+e.message+' — try again'}
+  btn.disabled=false;
 }
 function openDlg(p){
   const r=p.raw,inPlan=plan.includes(p.id);DLG=p;
@@ -626,6 +669,7 @@ function openDlg(p){
   if(look)dlgShow(0);
   const d=$('#dlg');if(!d.open)d.showModal();
 }
+$('#zipBtn').addEventListener('click',downloadCard);
 document.addEventListener('click',e=>{
   const nv=e.target.closest('[data-nav]');if(nv){e.stopPropagation();const c=nv.closest('.card'),p=ALL.find(x=>x.id===c.dataset.id),n=slidesFor(p).slice(0,bestCount()).length;
     CARD_IDX.set(p.id,((CARD_IDX.get(p.id)||0)+(+nv.dataset.nav)+n)%n);const f=c.querySelector('.frame');f.outerHTML=cardFrame(p);return}
