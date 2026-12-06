@@ -227,13 +227,19 @@ footer{padding-block:0 40px;color:var(--muted);font-size:13px}
   <aside class="tray">
     <div class="panel">
       <h2>Memory card plan</h2>
-      <p>Pick up to 9 NCP profiles. The D300s has 9 custom slots (C-1 to C-9). Use <b>Add to card</b> in any profile.</p>
+      <p>Pick up to 9 profiles. NP3s are converted to NCP when you download. The D300s has 9 custom slots (C-1 to C-9). Use <b>Add to card</b> in any profile.</p>
       <ol class="slots" id="slots"></ol>
       <div class="tree" id="tree" style="margin-top:10px"></div>
       <div class="actions" style="margin-top:10px"><button class="btn btn-primary" id="zipBtn" type="button" disabled>Download card (.zip)</button></div>
       <p class="note" id="zipNote" style="margin-top:6px"></p>
       <div id="getList"></div>
       <p style="margin-top:8px">Each file must be named PICCON01.NCP to PICCON99.NCP, with no two the same.</p>
+    </div>
+    <div class="panel">
+      <h2>Convert your own NP3</h2>
+      <p>Have an .NP3 from somewhere else? Choose it and you get an .NCP for your D300s. The file stays on your device.</p>
+      <div class="actions" style="margin-top:8px"><label class="btn btn-primary" for="ownNp3">Choose .NP3 files</label><input id="ownNp3" type="file" accept=".np3,.NP3" multiple hidden></div>
+      <div class="note" id="ownResult" style="margin-top:6px"></div>
     </div>
     <div class="panel">
       <h2>Loading on a D300s</h2>
@@ -302,6 +308,7 @@ footer{padding-block:0 40px;color:var(--muted);font-size:13px}
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><div style="position:relative" id="dlgInner"></div></dialog>
 
+<script src="ncpconv.js"></script>
 <script>
 (function(){
 const CHIP={all:'All looks',K:'Kodak',F:'Fuji',O:'Other film',B:'Black & white',X:'Cinematic & moody',L:'Flat & log',M:'Camera looks',C:'Converted from Z',T:'Curves & tests',G:'Nikon colour grading'};
@@ -506,7 +513,7 @@ function readout(p){
 }
 function badges(p){
   const out=[];
-  if(p.ready)out.push('<span class="badge b-ok">D300s ready</span>');else if(p.conv)out.push('<span class="badge b-ok">NCP made for you</span>');else out.push('<span class="badge b-warn">Convert to NCP</span>');
+  if(p.ready)out.push('<span class="badge b-ok">D300s ready</span>');else if(p.conv)out.push('<span class="badge b-ok">NCP made for you</span>');else out.push('<span class="badge b-warn">Auto-converts to NCP</span>');
   if(p.wbShift)out.push('<span class="badge b-amber">WB '+esc(p.raw.wbv||'shift')+'</span>');
   if(p.base==='Portrait')out.push('<span class="badge b-plain">Needs Portrait base</span>');
   return out.join('');
@@ -593,7 +600,24 @@ function renderPlan(){
 }
 function slotName(i){return 'PICCON'+String(i+1).padStart(2,'0')+'.NCP'}
 /* files the site can fetch itself: converted NCPs (same site) and NCPs on GitHub */
-function fileUrl(p){if(p.conv)return 'ncp/'+p.conv.file;if(p.src==='github'&&p.fmt==='NCP')return p.raw.raw;return null}
+function fileUrl(p){if(p.conv)return 'ncp/'+p.conv.file;if(p.src==='github')return p.raw.raw;return null}
+/* fetch a profile as a D300s-ready NCP, converting NP3 in the browser */
+async function getNcp(p){
+  const r=await fetch(fileUrl(p));if(!r.ok)throw new Error(p.name);
+  const u=new Uint8Array(await r.arrayBuffer());
+  if(p.conv||p.fmt==='NCP')return {data:u,exact:true,notes:[]};
+  const o=NCPConv.convert(u);return {data:o.ncp,exact:o.exact,notes:o.notes};
+}
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+function convNote(o){return o.exact?'<b>Exact conversion.</b> Same settings and tone curve as the original.':'<b>Close match, not exact.</b> '+o.notes.map(esc).join(' ')+' Tone curve, sharpening and overall saturation are carried over.'}
+async function downloadOne(p,btn){
+  const i=plan.indexOf(p.id),name=slotName(i<0?0:i),old=btn.textContent;btn.disabled=true;btn.textContent='Converting…';
+  try{const o=await getNcp(p);saveBlob(new Blob([o.data],{type:'application/octet-stream'}),name);
+    const n=$('#convResult');if(n){n.hidden=false;n.innerHTML=convNote(o)+` Saved as <code>${name}</code>${i<0?'. Rename it if PICCON01 is already on your card.':', slot C-'+(i+1)+' on your card plan.'}`}
+    btn.textContent='Downloaded ✓';
+  }catch(e){btn.textContent='Couldn\'t download — try again'}
+  btn.disabled=false;setTimeout(()=>{btn.textContent=old},4000);
+}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
 /* minimal stored (uncompressed) zip */
@@ -615,13 +639,13 @@ async function downloadCard(){
   btn.disabled=true;btn.textContent='Preparing…';
   try{
     const files=[];
-    for(let i=0;i<items.length;i++){const u=fileUrl(items[i]);if(!u)continue;
-      const r=await fetch(u);if(!r.ok)throw new Error(items[i].name);
-      files.push({name:'NIKON/CUSTOMPC/'+slotName(i),data:new Uint8Array(await r.arrayBuffer())})}
-    const list=items.map((p,i)=>slotName(i)+'  C-'+(i+1)+'  '+p.name+(fileUrl(p)?'':'  (get from '+p.url+' and save it under this name)')).join('\r\n');
+    const how=[];
+    for(let i=0;i<items.length;i++){const p=items[i];if(!fileUrl(p)){how.push('');continue}
+      const o=await getNcp(p);how.push(o.exact?'':'  (converted from NP3, close match)');
+      files.push({name:'NIKON/CUSTOMPC/'+slotName(i),data:o.data})}
+    const list=items.map((p,i)=>slotName(i)+'  C-'+(i+1)+'  '+p.name+(fileUrl(p)?how[i]:'  (get from '+p.url+' and save it under this name)')).join('\r\n');
     files.push({name:'CARD-PLAN.txt',data:new TextEncoder().encode('Copy the NIKON folder to the root of your card.\r\n\r\n'+list+'\r\n')});
-    const a=document.createElement('a');a.href=URL.createObjectURL(makeZip(files));a.download='picture-controls-card.zip';document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    saveBlob(makeZip(files),'picture-controls-card.zip');
     btn.textContent='Download card (.zip)';
   }catch(e){btn.textContent='Couldn\'t get '+e.message+' — try again'}
   btn.disabled=false;
@@ -649,16 +673,16 @@ function openDlg(p){
     if(p.conv){const c=p.conv;
       body+=`<div class="kv"><div><small>NCP base</small><span>${esc(c.base)}</span></div><div><small>Sharpening</small><span>${esc(c.sh)}</span></div><div><small>Saturation</small><span>${esc(c.sat)}</span></div><div><small>Hue</small><span>${esc(c.hue)}</span></div><div><small>Tone curve</small><span>${esc(c.curve)}</span></div><div><small>White balance</small><span>Auto</span></div></div>`;
       body+=`<p class="note">${esc(c.note)}</p><p class="note" style="color:var(--muted)">Original .NP3: ${esc(c.orig)}</p>`;
-      body+=`<div class="callout">Already converted to <b>${esc(c.file)}</b>. Put it in <b>NIKON/CUSTOMPC/</b> on your D300s card, then load it from Manage Picture Control. It also loads on any Z camera, including a Z7 II.</div>`;
-      body+=`<div class="actions"><a class="btn btn-primary" href="ncp/${esc(c.file)}" download="${esc(c.file)}">Download ${esc(c.file)}</a>${c.ic?`<a class="btn btn-primary" href="${esc(c.ic)}" target="_blank" rel="noopener">See it on Nikon Imaging Cloud</a>`:''}${r.u?`<a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">Original .NP3 on GitHub</a>`:''}<button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
+      body+=`<div class="callout">Already converted for you. Put it in <b>NIKON/CUSTOMPC/</b> on your D300s card, then load it from Manage Picture Control. It also loads on any Z camera, including a Z7 II.</div>`;
+      body+=`<div class="actions"><button class="btn btn-primary" type="button" data-dl="${esc(p.id)}">Download .NCP</button>${c.ic?`<a class="btn btn-primary" href="${esc(c.ic)}" target="_blank" rel="noopener">See it on Nikon Imaging Cloud</a>`:''}${r.u?`<a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">Original .NP3 on GitHub</a>`:''}<button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
     }else if(p.ready){
       body+=`<div class="callout">This is an NCP file, so it loads on the D300s as it is.</div>`;
-      body+=`<div class="actions"><a class="btn btn-primary" href="${esc(r.raw)}" target="_blank" rel="noopener">Download .${esc(r.fmt)}</a><a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">View on GitHub</a><button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
+      body+=`<div class="actions"><button class="btn btn-primary" type="button" data-dl="${esc(p.id)}">Download .NCP</button><a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">View on GitHub</a><button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
     }else{
-      body+=`<div class="callout">NP3 is the Z-series format, so the D300s can't read this file. Convert it in two steps:
-        <ol style="margin:8px 0 0;padding-left:20px"><li><b>Download the .NP3</b> with the button below. It saves as <code>${esc(r.f)}</code> in your Downloads folder.</li><li><b>Open the converter</b> and drag that file onto it, or use Choose files. It gives you a PICCON01.NCP to download.</li></ol>
-        <div style="margin-top:6px">Color Blender, Color Grading and mid-range sharpening have no NCP equivalent, so expect a close match rather than an exact copy.</div></div>`;
-      body+=`<div class="actions"><a class="btn btn-primary" href="${esc(r.raw)}" target="_blank" rel="noopener">1 · Download .NP3</a><a class="btn btn-primary" href="https://piccon.app/np3-to-ncp" target="_blank" rel="noopener">2 · Open converter</a><a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">View on GitHub</a></div>`;
+      body+=`<div class="callout">NP3 is the Z-series format, so the D300s can't read it. <b>Download .NCP</b> converts it here in your browser and saves a file your D300s loads.
+        <div style="margin-top:6px">Standard, Neutral, Vivid and Monochrome looks convert exactly. Most Z recipes use Flexible Color, Color Blender or Color Grading, which the D300s doesn't have, so those become a close match.</div></div>`;
+      body+=`<p class="note" id="convResult" hidden></p>`;
+      body+=`<div class="actions"><button class="btn btn-primary" type="button" data-dl="${esc(p.id)}">Download .NCP</button><a class="btn btn-link" href="${esc(r.raw)}">Original .NP3</a><a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">View on GitHub</a><button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
     }
   }
   stopPlay();
@@ -670,6 +694,15 @@ function openDlg(p){
   const d=$('#dlg');if(!d.open)d.showModal();
 }
 $('#zipBtn').addEventListener('click',downloadCard);
+$('#ownNp3').addEventListener('change',async e=>{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const res=[],out=[];
+  for(let k=0;k<fs.length;k++){const f=fs[k],name=slotName(k);
+    try{const o=NCPConv.convert(new Uint8Array(await f.arrayBuffer()));out.push({name,data:o.ncp});res.push(`<li><b>${esc(f.name)}</b> → <code>${name}</code><br>${convNote(o)}</li>`)}
+    catch(err){res.push(`<li><b>${esc(f.name)}</b>: ${esc(err.message)}</li>`)}}
+  if(out.length===1)saveBlob(new Blob([out[0].data]),out[0].name);else if(out.length)saveBlob(makeZip(out.map(f=>({name:'NIKON/CUSTOMPC/'+f.name,data:f.data}))),'converted-ncp.zip');
+  $('#ownResult').innerHTML='<ol class="getlist">'+res.join('')+'</ol>'+(out.length>1?'<p>Saved together as converted-ncp.zip.</p>':'');
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(!b)return;const p=ALL.find(x=>x.id===b.dataset.dl);if(p)downloadOne(p,b)});
 document.addEventListener('click',e=>{
   const nv=e.target.closest('[data-nav]');if(nv){e.stopPropagation();const c=nv.closest('.card'),p=ALL.find(x=>x.id===c.dataset.id),n=slidesFor(p).slice(0,bestCount()).length;
     CARD_IDX.set(p.id,((CARD_IDX.get(p.id)||0)+(+nv.dataset.nav)+n)%n);const f=c.querySelector('.frame');f.outerHTML=cardFrame(p);return}
