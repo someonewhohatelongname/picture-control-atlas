@@ -1,0 +1,671 @@
+<meta charset="utf-8">
+<title>Picture Control Atlas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a light-table of film frames. Sticky filter rail on top, grid of frames, a "memory card" tray that plans which files go to NIKON/CUSTOMPC. */
+:root{
+  --bg:#ECEEEA; --surface:#F8F9F6; --ink:#15191B; --muted:#5B6560; --line:#CDD3CD;
+  --accent:#0B6E78; --accent-ink:#FFFFFF; --amber:#B86A00; --amber-bg:#FBEBCF; --ok:#2E7A3E; --ok-bg:#DDEFDF; --warn:#9B3B26; --warn-bg:#F6DED7;
+  --lcd:#1B2320; --lcd-ink:#BFE6C8;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101413; --surface:#181D1C; --ink:#E6EAE6; --muted:#97A39D; --line:#2C3432;
+  --accent:#4CC1C9; --accent-ink:#06282B; --amber:#F0B356; --amber-bg:#3A2A10; --ok:#7FCB8C; --ok-bg:#16301C; --warn:#F09A84; --warn-bg:#3A1C15;
+  --lcd:#0A0F0D; --lcd-ink:#9BE0AC; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101413; --surface:#181D1C; --ink:#E6EAE6; --muted:#97A39D; --line:#2C3432;
+  --accent:#4CC1C9; --accent-ink:#06282B; --amber:#F0B356; --amber-bg:#3A2A10; --ok:#7FCB8C; --ok-bg:#16301C; --warn:#F09A84; --warn-bg:#3A1C15;
+  --lcd:#0A0F0D; --lcd-ink:#9BE0AC; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{padding-block:28px 18px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(34px,5vw,54px);line-height:1;margin:6px 0 10px;letter-spacing:-.01em;text-wrap:balance}
+.lede{max-width:68ch;color:var(--muted);margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:16px;font-family:var(--f-mono);font-size:13px}
+.stats b{font-weight:500;color:var(--ink)}
+.stats span{color:var(--muted)}
+
+.rail{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.rail-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rail-row+.rail-row{margin-top:8px}
+.search{flex:1 1 260px;min-width:0;display:flex}
+.search input{width:100%;font:inherit;padding:9px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px}
+select,.btn{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;cursor:pointer}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);padding:8px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--accent);width:16px;height:16px}
+.count{margin-left:auto;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+
+main.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding-block:20px 40px;align-items:start}
+@media (max-width:900px){main.layout{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;text-align:left;font:inherit;color:inherit;padding:0}
+.card:hover{border-color:var(--accent)}
+.frame{position:relative;aspect-ratio:3/2;background:#222;max-width:100%}
+.frame svg{display:block;width:100%;height:100%}
+.frame .fmt{position:absolute;top:6px;left:6px;font-family:var(--f-mono);font-size:11px;padding:2px 6px;border-radius:3px;background:rgba(0,0,0,.62);color:#fff}
+.frame .np3{position:absolute;inset:0;display:grid;place-items:center;background:repeating-linear-gradient(135deg,var(--lcd) 0 10px,color-mix(in srgb,var(--lcd) 88%,var(--lcd-ink)) 10px 20px);color:var(--lcd-ink);font-family:var(--f-mono);font-size:13px;text-align:center;padding:10px}
+.card-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card-name{font-family:var(--f-display);font-weight:600;font-size:20px;line-height:1.1;overflow-wrap:anywhere}
+.card-by{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.readout{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.badge{font-size:11.5px;padding:2px 7px;border-radius:4px;font-weight:500}
+.b-ok{background:var(--ok-bg);color:var(--ok)}
+.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-amber{background:var(--amber-bg);color:var(--amber)}
+.b-plain{border:1px solid var(--line);color:var(--muted)}
+.more{display:flex;justify-content:center;margin-top:18px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px}
+
+aside.tray{position:sticky;top:calc(env(safe-area-inset-top,0px) + 130px);display:flex;flex-direction:column;gap:14px}
+@media (max-width:900px){aside.tray{position:static}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
+.panel h2{font-family:var(--f-display);font-weight:600;font-size:22px;margin:0 0 4px}
+.panel p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.tree{font-family:var(--f-mono);font-size:12.5px;background:var(--lcd);color:var(--lcd-ink);border-radius:6px;padding:10px 12px;overflow-x:auto;white-space:pre;line-height:1.6}
+.slots{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.slots li{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.slots .sn{font-family:var(--f-mono);font-size:12px;color:var(--muted);width:30px;flex:none}
+.slots .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:2px 4px}
+
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0;width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
+dialog::backdrop{background:rgba(8,12,11,.55)}
+.dlg-head{padding:14px 16px;border-bottom:1px solid var(--line)}
+.dlg-show .frame{border-radius:0}
+.frame .slabel{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);font-size:11.5px;padding:2px 7px;border-radius:3px;background:rgba(0,0,0,.6);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame.show .slabel{bottom:18px}
+.frame .count{position:absolute;top:8px;right:44px;font-family:var(--f-mono);font-size:12px;padding:2px 7px;border-radius:3px;background:rgba(0,0,0,.6);color:#fff}
+.frame .nav{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(0,0,0,.5);color:#fff;font-size:20px;line-height:1;cursor:pointer;opacity:.85}
+.frame .nav:hover,.frame .nav:focus-visible{opacity:1;background:rgba(0,0,0,.75)}
+.frame .prev{left:6px}.frame .next{right:6px}
+.frame.big .nav{width:42px;height:42px;font-size:26px}
+.frame.big .prev{left:10px}.frame.big .next{right:10px}
+.frame.big .slabel{font-size:13px;padding:4px 9px;left:10px;bottom:10px}
+.frame.big .slabel b{color:#9BE0AC;font-weight:600}
+.frame .dots{position:absolute;left:0;right:0;bottom:5px;display:flex;justify-content:center;gap:4px}
+.frame .dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.5)}
+.frame .dots i.on{background:#fff}
+@media (hover:hover){.card .frame .nav{opacity:0;transition:opacity .15s}.card:hover .frame .nav,.card:focus-within .frame .nav{opacity:.85}}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.showbar{padding:10px 16px 0;display:flex;flex-direction:column;gap:8px}
+.showbar .strip button{position:relative;width:64px}
+.showbar .strip .bm{position:absolute;top:2px;left:2px;font-size:9px;padding:0 4px;border-radius:2px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.showctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.showctl .cmp{margin:0}
+.dlg-head h3{font-family:var(--f-display);font-size:30px;line-height:1;margin:0 0 6px;overflow-wrap:anywhere}
+.dlg-body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.kv div{background:var(--lcd);color:var(--lcd-ink);border-radius:6px;padding:8px 10px;font-family:var(--f-mono)}
+.kv small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.kv span{font-size:16px;font-variant-numeric:tabular-nums}
+.note{font-size:14px;line-height:1.55;color:var(--ink);max-width:70ch}
+.callout{border-left:3px solid var(--amber);background:var(--amber-bg);padding:10px 12px;border-radius:0 6px 6px 0;font-size:14px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-flex;align-items:center}
+.btn-link{text-decoration:none;display:inline-flex;align-items:center}
+.close{position:absolute;top:8px;right:8px;font-size:22px;z-index:3;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff!important;display:grid;place-items:center}
+
+section.sources{padding-block:10px 60px}
+section.sources h2{font-family:var(--f-display);font-size:32px;margin:0 0 4px}
+.srcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px}
+.src{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.src h3{margin:0;font-family:var(--f-display);font-size:21px;font-weight:600}
+.src p{margin:0;font-size:14px;color:var(--muted)}
+.src .fmtline{font-family:var(--f-mono);font-size:12px}
+footer{padding-block:0 40px;color:var(--muted);font-size:13px}
+.photobar{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;background:var(--surface);max-width:860px}
+.photobar.drag{border-color:var(--accent);border-style:solid}
+.photobar .thumb{width:72px;height:48px;border-radius:4px;object-fit:cover;background:var(--lcd);flex:none}
+.photobar .ptext{flex:1 1 260px;min-width:0;font-size:13.5px;color:var(--muted)}
+.photobar .ptext b{color:var(--ink);font-weight:600}
+.photobar .perr{color:var(--warn)}
+.frame img{display:block;width:100%;height:100%;object-fit:cover}
+.frame.orig img,.frame.orig svg{filter:none!important}
+.cmp{font-size:12px;color:var(--muted);margin-top:6px}
+.suit{display:flex;align-items:baseline;gap:6px;font-size:13px;font-weight:600;color:var(--accent)}
+.suit small{font-family:var(--f-mono);font-weight:400;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bestfor{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.bestfor b{font-family:var(--f-display);font-size:19px;font-weight:600;color:var(--accent)}
+.bestfor p{margin:2px 0 0;font-size:14px}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.strip button{flex:none;width:72px;border:2px solid transparent;border-radius:5px;padding:0;background:none;cursor:pointer;color:var(--muted);font:inherit;font-size:10.5px;text-align:center}
+.strip button img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:3px}
+.strip button[aria-pressed="true"]{border-color:var(--accent);color:var(--ink)}
+.credits{font-size:13px;color:var(--muted);columns:2 280px;column-gap:24px;margin-top:10px}
+.credits div{break-inside:avoid;margin-bottom:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3F7FC4"/><stop offset=".75" stop-color="#A9CBE8"/><stop offset="1" stop-color="#F2C79A"/></linearGradient>
+    <linearGradient id="tone" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <symbol id="scene" viewBox="0 0 300 200">
+      <rect width="300" height="200" fill="url(#sky)"/>
+      <circle cx="232" cy="52" r="16" fill="#FFE7B0"/>
+      <path d="M0 120 L60 70 L95 98 L140 52 L200 112 L240 86 L300 118 L300 200 L0 200Z" fill="#4C5E73"/>
+      <path d="M140 52 L156 68 L148 66 L140 72 L132 64Z" fill="#F4F6F8"/>
+      <path d="M0 140 Q80 118 160 136 T300 132 L300 200 L0 200Z" fill="#4E8C3A"/>
+      <path d="M0 160 Q90 148 180 162 T300 158 L300 200 L0 200Z" fill="#2F6A2B"/>
+      <rect x="34" y="128" width="40" height="26" fill="#B8322A"/><path d="M30 130 L54 114 L78 130Z" fill="#5A2A22"/><rect x="48" y="140" width="10" height="14" fill="#2B1C16"/>
+      <circle cx="222" cy="150" r="17" fill="#E2A98A"/><circle cx="222" cy="141" r="15" fill="#3A2618" clip-path="inset(0 0 60% 0)"/>
+      <rect x="196" y="166" width="52" height="20" rx="6" fill="#E3B23C"/>
+      <rect x="0" y="186" width="300" height="14" fill="url(#tone)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="top wrap">
+  <div class="eyebrow">Custom Picture Controls · NCP · NP2 · NP3</div>
+  <h1>Picture Control Atlas</h1>
+  <p class="lede">Every free custom Picture Control I could find online in one place, sorted for a Nikon D300s. NCP files load straight into the camera. NP3 files are for Z-series bodies, so each one links to a converter that rebuilds it as an NCP.</p>
+  <div class="stats" id="stats"><span>Loading profiles…</span></div>
+  <div class="photobar" id="photobar">
+    <img class="thumb" id="pthumb" alt="" hidden>
+    <div class="ptext" id="ptext"><b>Preview on your own photo.</b> Choose a JPEG or a Nikon NEF, or drop one anywhere on the page. It stays on your device and is never uploaded.</div>
+    <label class="btn btn-primary" for="pfile" style="cursor:pointer">Choose photo</label>
+    <input type="file" id="pfile" accept=".jpg,.jpeg,.nef,.NEF,image/jpeg" hidden>
+    <button type="button" class="btn" id="preset" hidden>Back to sample photos</button>
+  </div>
+</header>
+
+<div class="rail">
+  <div class="wrap">
+    <div class="rail-row">
+      <div class="search"><input id="q" type="search" placeholder="Search Portra, Velvia, cinematic, creator…" aria-label="Search profiles"></div>
+      <div class="seg" role="group" aria-label="Source">
+        <button type="button" data-src="all" aria-pressed="true">All</button>
+        <button type="button" data-src="piccon" aria-pressed="false">NCP library</button>
+        <button type="button" data-src="github" aria-pressed="false">NP3 collection</button>
+        <button type="button" data-src="mine" aria-pressed="false">My files</button>
+      </div>
+      <select id="sort" aria-label="Sort">
+        <option value="d300s">Ready for D300s first</option>
+        <option value="name">Name, A to Z</option>
+        <option value="creator">Creator</option>
+      </select>
+    </div>
+    <div class="rail-row">
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="rail-row">
+      <label class="toggle"><input type="checkbox" id="onlyReady"> Only files my D300s loads as-is</label>
+      <label class="toggle"><input type="checkbox" id="noWB"> No white-balance shift needed</label>
+      <select id="suit" aria-label="Best for"><option value="">Best for any scene</option></select>
+      <select id="base" aria-label="Base Picture Control">
+        <option value="">Any base</option><option>Standard</option><option>Neutral</option><option>Vivid</option><option>Monochrome</option><option>Portrait</option>
+      </select>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+</div>
+
+<main class="layout wrap">
+  <div>
+    <div class="grid" id="grid"></div>
+    <div class="more"><button class="btn" id="moreBtn" type="button" hidden>Show more</button></div>
+  </div>
+  <aside class="tray">
+    <div class="panel">
+      <h2>Memory card plan</h2>
+      <p>Pick up to 9 NCP profiles. The D300s has 9 custom slots (C-1 to C-9). Use <b>Add to card</b> in any profile.</p>
+      <ol class="slots" id="slots"></ol>
+      <div class="tree" id="tree" style="margin-top:10px"></div>
+      <p style="margin-top:8px">Each file must be named PICCON01.NCP to PICCON99.NCP, with no two the same. piccon.app's editor lets you set the slot number before you download.</p>
+    </div>
+    <div class="panel">
+      <h2>Loading on a D300s</h2>
+      <p>1. Format the card in the camera.<br>2. On a computer, copy the .NCP files into <code>NIKON/CUSTOMPC/</code>.<br>3. Shooting menu → Manage Picture Control → Load/save → Copy to camera.<br>4. Pick a C-slot and confirm.</p>
+      <p>Profiles built on <b>Portrait</b> need the optional Portrait Picture Control installed first on D300-era bodies, according to piccon.app.</p>
+    </div>
+  </aside>
+</main>
+
+<section class="sources wrap" id="sources">
+  <h2>Where these come from</h2>
+  <p class="lede">The profiles above were indexed from the first two sources on 3 December 2026. The rest are tools and libraries you can browse yourself. None of these sites is affiliated with Nikon unless it says so.</p>
+  <div class="srcgrid">
+    <div class="src"><h3>piccon.app</h3><p class="fmtline">263 profiles · .NCP · free</p><p>Community Picture Controls plus Nikon Z looks converted to NCP, each with a live preview, a tone-curve editor and a download. It also has an NP3-to-NCP converter.</p><a href="https://piccon.app/recipes" target="_blank" rel="noopener">Browse recipes</a><a href="https://piccon.app/np3-to-ncp" target="_blank" rel="noopener">NP3 → NCP converter</a></div>
+    <div class="src"><h3>Nikon-Recipes on GitHub</h3><p class="fmtline">279 files · mostly .NP3</p><p>The Nikon Creators program recipes, Nikon's Color Grading presets, and third-party creators such as Mark G Adams, Serban, Stephen Morais and Filmstill.</p><a href="https://github.com/shouryan01/Nikon-Recipes" target="_blank" rel="noopener">Open repository</a></div>
+    <div class="src"><h3>Picture Control Playground</h3><p class="fmtline">editor · exports .NCP and .NP3</p><p>A browser editor with D300/D300S in its camera list. It can load settings, edit RGB curves and export a legacy-format NCP. Check its exports in Nikon software first.</p><a href="https://nikonpicturecontrol.com/" target="_blank" rel="noopener">Open editor</a></div>
+    <div class="src"><h3>Picture Control Utility 2</h3><p class="fmtline">Nikon · official · .NCP</p><p>Nikon's own app for making and editing custom Picture Controls with tone curves. It supports the D300 series. Use it to open and check any downloaded file.</p><a href="https://downloadcenter.nikonimglib.com/en/download/sw/159.html" target="_blank" rel="noopener">Nikon download center</a></div>
+    <div class="src"><h3>Nikon Imaging Cloud</h3><p class="fmtline">Nikon · official · Z cameras only</p><p>Nikon's own recipes, including the nine RED cinema looks from December 2025. They need a free account and a compatible Z body, so they won't work on a D300s.</p><a href="https://www.nikonusa.com/content/imaging-recipes" target="_blank" rel="noopener">Nikon Imaging Recipes</a></div>
+    <div class="src"><h3>Nikon D2X Mode</h3><p class="fmtline">Nikon · official · .NCP</p><p>D2XMODE1, 2 and 3 copy the colour modes of the D2X. Nikon released them for the D3 and D300. Nikon recommends setting Brightness −1.</p><a href="https://www.dpreview.com/articles/9104467981/nikond2xmode" target="_blank" rel="noopener">About D2X Mode</a></div>
+    <div class="src"><h3>Fuji X Weekly</h3><p class="fmtline">recipes · settings to dial in</p><p>Eleven Nikon Z film-simulation recipes written out as settings. Several are already converted in the piccon.app library.</p><a href="https://fujixweekly.com/2022/07/03/11-nikon-z-film-simulation-recipes/" target="_blank" rel="noopener">Read the recipes</a></div>
+    <div class="src"><h3>Le Hung Photography</h3><p class="fmtline">free pack · .NCP</p><p>A small free Picture Control pack from one photographer.</p><a href="https://lehungphotography.com/blog/download-free-nikon-picture-profile-picture-controls/" target="_blank" rel="noopener">Download page</a></div>
+    <div class="src"><h3>LinksPhotography</h3><p class="fmtline">Nikon Imaging Cloud · .NP3 · converted</p><p>"Nature by Links" is published on Nikon Imaging Cloud for Z cameras. The same file is in the GitHub collection, and it's converted to NCP here. Search "Links" to find it.</p><a href="https://imagingcloud.nikon.com/recipe/release/detail/?id=01JAW72MB3K50GPYD0MPXSKM6D&sortType=0&recipe_lang=en" target="_blank" rel="noopener">Recipe on Imaging Cloud</a></div>
+  </div>
+
+  <h2 style="margin-top:36px">Which file does each camera read?</h2>
+  <p class="lede">Every camera that takes custom Picture Controls reads NCP, so one NCP file works on both a D300s and a Z body. From Nikon's NX Studio and Picture Control Utility 2 help, as summarised by piccon.app.</p>
+  <div style="overflow-x:auto;margin-top:12px">
+    <table style="border-collapse:collapse;min-width:560px;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:8px">
+      <thead><tr style="text-align:left;font-family:var(--f-mono);font-size:12px;color:var(--muted)"><th style="padding:10px 12px">Reads</th><th style="padding:10px 12px">Cameras</th><th style="padding:10px 12px">What the newer format adds</th></tr></thead>
+      <tbody>
+        <tr style="border-top:1px solid var(--line)"><td style="padding:10px 12px;font-family:var(--f-mono)">.NCP</td><td style="padding:10px 12px">D300, <b>D300S</b>, D3 series, D700, D4 series, D800/E, D600/610, Df, D7000, D7100, D90, D5000–D5300</td><td style="padding:10px 12px;color:var(--muted)">Base controls, sharpening, saturation, hue, custom tone curve</td></tr>
+        <tr style="border-top:1px solid var(--line)"><td style="padding:10px 12px;font-family:var(--f-mono)">.NCP .NP2</td><td style="padding:10px 12px">D810, D750, D7200, D5500, D5600, D500, D5, D850, D7500</td><td style="padding:10px 12px;color:var(--muted)">Flat base and Clarity</td></tr>
+        <tr style="border-top:1px solid var(--line)"><td style="padding:10px 12px;font-family:var(--f-mono)">.NCP .NP2 .NP3</td><td style="padding:10px 12px">All Z cameras (including the <b>Z7 II</b>), D780, D6</td><td style="padding:10px 12px;color:var(--muted)">Creative Picture Controls and mid-range sharpening. Flexible Color recipes need a newer body such as the Z6III, Z50II, Z5II or a Zf on firmware 2.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="wrap" style="padding-block:0 40px">
+  <h2 style="font-family:var(--f-display);font-size:32px;margin:0 0 4px">Sample photos</h2>
+  <p class="lede">Each recipe is shown on the photo that fits what it's best for. All photos are from Wikimedia Commons, resized and cropped, with the look approximated on top.</p>
+  <div class="credits">
+    <div><b>Waterfall</b>: Goðafoss, Iceland · Jakub Hałun · <a href="https://commons.wikimedia.org/wiki/File:Go%C3%B0afoss_Waterfall,_Iceland,_20240716_0851_1122.jpg" target="_blank" rel="noopener">CC BY 4.0</a></div>
+    <div><b>Glacier</b>: Fjallsárlón, Iceland · Jakub Hałun · <a href="https://commons.wikimedia.org/wiki/File:Fjalls%C3%A1rl%C3%B3n_glacier_lake,_Iceland,_20240719_1720_2774.jpg" target="_blank" rel="noopener">CC BY 4.0</a></div>
+    <div><b>Golden hour</b>: Isaac Lake · Trougnouf · <a href="https://commons.wikimedia.org/wiki/File:Isaac_Lake_during_golden_hour,_moments_before_a_storm_(DSCF2631).jpg" target="_blank" rel="noopener">CC BY 4.0</a></div>
+    <div><b>Fog</b>: Keravanjoki river, Finland · Ximonic (Simo Räsänen) · <a href="https://commons.wikimedia.org/wiki/File:Morning_fog_over_Keravanjoki_river_in_Vantaa,_Finland,_2021_October.jpg" target="_blank" rel="noopener">CC BY 3.0</a></div>
+    <div><b>Snow</b>: Tatra Mountains, Poland · Radek Kucharski · <a href="https://commons.wikimedia.org/wiki/File:Winter_in_Tatry_Mountains_-_Poland.jpg" target="_blank" rel="noopener">CC BY 4.0</a></div>
+    <div><b>Coast</b>: Hamasui Beach, Japan · Hashi photo · <a href="https://commons.wikimedia.org/wiki/File:Hamasui_Beach_Toyooka_Hyogo.jpg" target="_blank" rel="noopener">CC BY 3.0</a></div>
+    <div><b>Neon night</b>: Hong Kong · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:Hong_Kong_night_street_2.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Street</b>: Recife, Brazil · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:Recife_Favela_Detran_street.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Portrait</b>: Wayuu women in the market · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:Wayuu_Women_in_the_Market.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Food</b>: Cardamom buns · W.carter · <a href="https://commons.wikimedia.org/wiki/File:Cardamom_buns.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Stone</b>: Erechtheum, Athens · Jebulon · <a href="https://commons.wikimedia.org/wiki/File:Erechtheum_Acropolis_Athens_evening_moon.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Arcade</b>: Leadenhall Market, London · Diliff · <a href="https://commons.wikimedia.org/wiki/File:Leadenhall_Market_In_London_-_Feb_2006.jpg" target="_blank" rel="noopener">CC BY 2.5</a></div>
+    <div><b>Coast road</b>: Dyrhólaey, Iceland · Jakub Hałun · <a href="https://commons.wikimedia.org/wiki/File:Dyrh%C3%B3laey_Peninsula_-_view_from_Road_number_215,_Iceland,_20240720_0820_2819.jpg" target="_blank" rel="noopener">CC BY 4.0</a></div>
+    <div><b>Puffins</b>: Borgarfjörður eystri, Iceland · Jakub Hałun · <a href="https://commons.wikimedia.org/wiki/File:Fratercula_arctica,_Borgarfj%C3%B6r%C3%B0ur_eystri,_Iceland,_20240717_0939_1341.jpg" target="_blank" rel="noopener">CC BY 4.0</a></div>
+    <div><b>Park in autumn</b>: Central Park, New York · Jet Lowe · <a href="https://commons.wikimedia.org/wiki/File:Central_Park_New_York_City_New_York_23_cropped.jpg" target="_blank" rel="noopener">Public domain</a></div>
+    <div><b>Harbour</b>: Victoria Harbour, Hong Kong · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:International_Commerce_Centre_on_Victoria_Harbour.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>City at night</b>: Château Frontenac, Québec · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:Chateau_Frontenac_illuminated_at_night_in_Quebec_City.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Cyclist</b>: Recife, Brazil · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:Man_biking_on_Recife_city.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Rose</b>: Jardin Roger-Van den Hende · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:Rosa_hybrida_salmon-orange_in_Jardin_universitaire_Roger-Van_den_Hende,_Quebec,_Canada.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Portrait, window light</b>: Margarita Island · Wilfredo Rodríguez · <a href="https://commons.wikimedia.org/wiki/File:Old_woman_of_Margarita_Island.jpg" target="_blank" rel="noopener">CC0</a></div>
+    <div><b>Portrait, shade</b>: Karen girl · Diliff · <a href="https://commons.wikimedia.org/wiki/File:Karen_Padaung_Girl_Portrait.jpg" target="_blank" rel="noopener">CC BY 2.5</a></div>
+  </div>
+</section>
+<footer class="wrap">Previews are worked out in your browser from each profile's listed settings and are only approximate. The real tone curve isn't applied. For an accurate preview, open the recipe on piccon.app, or try it on the camera.</footer>
+
+<dialog id="dlg" aria-labelledby="dlgTitle"><div style="position:relative" id="dlgInner"></div></dialog>
+
+<script>
+(function(){
+const CHIP={all:'All looks',K:'Kodak',F:'Fuji',O:'Other film',B:'Black & white',X:'Cinematic & moody',L:'Flat & log',M:'Camera looks',C:'Converted from Z',T:'Curves & tests',G:'Nikon colour grading'};
+const state={src:'all',chip:'all',q:'',onlyReady:false,noWB:false,base:'',suit:'',sort:'d300s',limit:60};
+let DLG=null;
+let ALL=[];
+let PHOTO=null;
+const $=s=>document.querySelector(s);
+
+/* ---- Photo import: JPEG directly, NEF via the full-size JPEG preview Nikon stores inside the raw file ---- */
+function nefPreview(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);
+  if(u8.length<8)return null;
+  const le=u8[0]===0x49&&u8[1]===0x49,be=u8[0]===0x4D&&u8[1]===0x4D;
+  const cands=[];let orient=1;
+  if(le||be){
+    const r16=o=>dv.getUint16(o,le),r32=o=>dv.getUint32(o,le);
+    const queue=[r32(4)],seen=new Set();let first=true;
+    while(queue.length){
+      const off=queue.shift();if(!off||off+2>u8.length||seen.has(off))continue;seen.add(off);
+      const n=r16(off);if(n>500)continue;
+      const tags={};
+      for(let i=0;i<n;i++){
+        const e=off+2+i*12;if(e+12>u8.length)break;
+        const tag=r16(e),type=r16(e+2),cnt=r32(e+4);
+        const sz=({1:1,3:2,4:4,13:4,7:1}[type]||4)*cnt;
+        const vals=[];
+        if(type===3||type===4||type===13){
+          const base=sz<=4?e+8:r32(e+8);
+          for(let k=0;k<Math.min(cnt,16);k++){const o=base+k*(type===3?2:4);if(o+4<=u8.length)vals.push(type===3?r16(o):r32(o))}
+        }
+        tags[tag]=vals;
+      }
+      if(first&&tags[0x112])orient=tags[0x112][0]||1;first=false;
+      if(tags[0x201]&&tags[0x202])cands.push([tags[0x201][0],tags[0x202][0]]);
+      const comp=tags[0x103]&&tags[0x103][0];
+      if((comp===6||comp===7)&&tags[0x111]&&tags[0x117]&&tags[0x111].length===1)cands.push([tags[0x111][0],tags[0x117][0]]);
+      if(tags[0x14A])tags[0x14A].forEach(o=>queue.push(o));
+      if(tags[0x8769])queue.push(tags[0x8769][0]);
+      const nx=off+2+n*12;if(nx+4<=u8.length)queue.push(r32(nx));
+    }
+  }
+  const ok=cands.filter(([o,l])=>l>1000&&o+l<=u8.length&&u8[o]===0xFF&&u8[o+1]===0xD8).sort((a,b)=>b[1]-a[1]);
+  if(ok.length)return {bytes:u8.subarray(ok[0][0],ok[0][0]+ok[0][1]),orient};
+  /* fallback: largest JPEG-looking block in the file */
+  let best=null;
+  for(let i=0;i<u8.length-3;i++){
+    if(u8[i]===0xFF&&u8[i+1]===0xD8&&u8[i+2]===0xFF){
+      let j=u8.length-2;while(j>i&&!(u8[j]===0xFF&&u8[j+1]===0xD9))j--;
+      if(j>i&&(!best||j-i>best[1]-best[0]))best=[i,j+2];
+      break;
+    }
+  }
+  return best?{bytes:u8.subarray(best[0],best[1]),orient}:null;
+}
+async function toPreviewURL(blob,orient){
+  const bmp=await createImageBitmap(blob);
+  const rot=orient===6||orient===8,W0=rot?bmp.height:bmp.width,H0=rot?bmp.width:bmp.height;
+  const s=Math.min(1,900/Math.max(W0,H0)),W=Math.round(W0*s),H=Math.round(H0*s);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.translate(W/2,H/2);x.rotate(({3:Math.PI,6:Math.PI/2,8:-Math.PI/2}[orient])||0);
+  const dw=rot?H:W,dh=rot?W:H;x.drawImage(bmp,-dw/2,-dh/2,dw,dh);bmp.close&&bmp.close();
+  return c.toDataURL('image/jpeg',.86);
+}
+function setPhotoText(html,err){const t=$('#ptext');t.innerHTML=html;t.classList.toggle('perr',!!err)}
+async function loadPhoto(file){
+  if(!file)return;
+  setPhotoText('<b>Reading '+esc(file.name)+'…</b>');
+  try{
+    const buf=await file.arrayBuffer(),u8=new Uint8Array(buf);
+    let url,kind;
+    if(u8[0]===0xFF&&u8[1]===0xD8){url=await toPreviewURL(new Blob([buf],{type:'image/jpeg'}),1);kind='JPEG'}
+    else{
+      const pv=nefPreview(buf);
+      if(!pv)throw new Error('nopreview');
+      url=await toPreviewURL(new Blob([pv.bytes],{type:'image/jpeg'}),pv.orient);kind='NEF'
+    }
+    PHOTO=url;
+    try{localStorage.setItem('pca-photo',url);localStorage.setItem('pca-photo-name',file.name+'|'+kind)}catch(e){}
+    showPhotoState(file.name,kind);render();
+  }catch(e){
+    setPhotoText(e.message==='nopreview'?'<b>That raw file has no JPEG preview I can read.</b> Try a JPEG, or export one from NX Studio.':'<b>Couldn\'t open '+esc(file.name)+'.</b> Pick a JPEG or a NEF from a Nikon camera.',true);
+  }
+}
+function showPhotoState(name,kind){
+  $('#pthumb').src=PHOTO;$('#pthumb').hidden=false;$('#preset').hidden=false;
+  setPhotoText('<b>Previewing on '+esc(name)+'</b>'+(kind==='NEF'?' · uses the JPEG preview stored in the NEF, which already has the Picture Control you shot with. Shoot test frames on Neutral for the fairest comparison.':' · a JPEG already has a Picture Control baked in. One shot on Neutral compares best.'));
+}
+$('#pfile').addEventListener('change',e=>{loadPhoto(e.target.files[0]);e.target.value=''});
+$('#preset').addEventListener('click',()=>{PHOTO=null;try{localStorage.removeItem('pca-photo');localStorage.removeItem('pca-photo-name')}catch(e){}
+  $('#pthumb').hidden=true;$('#preset').hidden=true;setPhotoText('<b>Preview on your own photo.</b> Choose a JPEG or a Nikon NEF, or drop one anywhere on the page. It stays on your device and is never uploaded.');render()});
+let dragDepth=0;
+document.addEventListener('dragenter',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){dragDepth++;$('#photobar').classList.add('drag')}});
+document.addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;$('#photobar').classList.remove('drag')}});
+document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();dragDepth=0;$('#photobar').classList.remove('drag');loadPhoto(e.dataTransfer.files[0])});
+function restorePhoto(){try{const sp=localStorage.getItem('pca-photo');if(sp){PHOTO=sp;const [n,k]=(localStorage.getItem('pca-photo-name')||'your photo|JPEG').split('|');showPhotoState(n,k)}}catch(e){}}
+/* press and hold the big preview to see the photo without the profile */
+const holdOn=e=>{const f=e.target.closest('#dlgInner .frame');if(f)f.classList.add('orig')};
+const holdOff=()=>document.querySelectorAll('#dlgInner .frame.orig').forEach(f=>f.classList.remove('orig'));
+document.addEventListener('pointerdown',holdOn);document.addEventListener('pointerup',holdOff);document.addEventListener('pointercancel',holdOff);document.addEventListener('pointerleave',holdOff);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(v==null)return null;const m=String(v).replace(/−/g,'-').match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):null};
+
+function famGithub(n,col){
+  if(col==='Color Grading')return ['G'];
+  const s=n.toLowerCase(),t=[];
+  if(/kodak|portra|gold|ektar|kodachrome|ektachrome|ultramax|colorplus|vision|tri x|t max/.test(s))t.push('K');
+  if(/fuji|velvia|provia|superia|astia|reala|eterna|classic chrome|classic neg|nostalgic neg|pro 400/.test(s))t.push('F');
+  if(/\bbw\b|b ?& ?w|mono|noir|black|hp5|ilford|neopan|grey|gray/.test(s))t.push('B');
+  if(/cine|film|movie|moody|night|neon|teal|dusk|bias/.test(s))t.push('X');
+  return t;
+}
+function filterCss(p){
+  if(!p.base)return '';
+  const b=(p.b||'')+' '+(p.det||'');let sat=1,con=1,bri=1,hue=0,sep=0,gray=0;
+  ({Vivid:()=>{sat=1.3;con=1.1},Neutral:()=>{sat=.88;con=.92},Portrait:()=>{sat=.92;con=.95;sep=.06},Monochrome:()=>{gray=1}}[p.base]||(()=>{}))();
+  const s=num(p.sat),h=num(p.hue);if(s!=null)sat*=1+.14*s;if(h!=null)hue=h*4;
+  if(/much darker/.test(b))bri*=.82;else if(/darker/.test(b))bri*=.92;
+  if(/much brighter/.test(b))bri*=1.17;else if(/brighter/.test(b))bri*=1.08;
+  if(/more contrast/.test(b))con*=1.16;if(/less contrast/.test(b))con*=.86;
+  if(/lifted blacks/.test(b)){con*=.9;bri*=1.03}if(/muted highlights/.test(b))bri*=.97;
+  if(p.ton&&/sepia|yellow/i.test(p.ton+b))sep=.55;
+  return `filter:${gray?'grayscale(1) ':''}saturate(${sat.toFixed(2)}) contrast(${con.toFixed(2)}) brightness(${bri.toFixed(2)}) hue-rotate(${hue}deg) sepia(${sep})`;
+}
+function norm(data){
+  const a=data.piccon.map(p=>{
+    const tags=(p.t||'').split('');
+    const wbShift=p.wb&&/Set in camera/i.test(p.wb);
+    return {id:'p:'+p.s,src:'piccon',name:p.n,by:p.by||({'COMMUNITY .NCP':'Community','NIKON LOOK ▸ NCP':'Nikon Z look','PICCON ORIGINAL .NCP':'piccon.app'}[p.k]||'Community'),
+      kind:p.k,fmt:'NCP',ready:true,tags,base:p.base,raw:p,wbShift,url:'https://piccon.app/recipes/'+p.s,
+      hay:(p.n+' '+(p.by||'')+' '+p.b+' '+(p.det||'')+' '+p.base).toLowerCase()};
+  });
+  const b=data.github.map((g,i)=>({id:'g:'+i,src:'github',name:g.n,by:g.by||g.col,kind:g.col+(g.sub?' · '+g.sub:''),fmt:g.fmt,ready:g.fmt==='NCP',
+      tags:famGithub(g.n,g.col),base:null,raw:g,wbShift:false,url:g.u,hay:(g.n+' '+(g.by||'')+' '+g.col+' '+(g.sub||'')+' '+g.f).toLowerCase()}));
+  MINE.forEach((m,i)=>b.unshift({id:'m:'+i,src:'mine',name:m.n,by:'Your file',kind:'Your files',fmt:'NP3',ready:false,tags:['C'],base:null,
+    raw:{n:m.n,f:m.f,fmt:'NP3',col:'Your files',by:'You'},wbShift:false,url:null,hay:(m.n+' '+m.f+' your files mine').toLowerCase()}));
+  b.forEach(p=>{const c=CONVERTED[p.raw.f];if(c){p.conv=c;p.name=c.title||p.name;p.by=c.by||p.by;p.hay+=' '+c.hay;p.tags=p.tags.concat(c.tags||[])}});
+  const all=a.concat(b);
+  all.forEach(p=>{p.suit=suitOf(p);p.scene=p.suit?(p.suit==='bw'&&/portra|portrait|face|skin/i.test(p.name)?'portrait':SCENES[p.suit].photo):null;if(p.suit)p.hay+=' '+SCENES[p.suit].label.toLowerCase()});
+  return all;
+}
+/* What each look is best for, and which sample photo shows it off */
+const SCENES={
+  land:{label:'Landscapes & nature',photo:'waterfall',why:'Richer greens and blues with more punch. Use it outdoors in good light: mountains, waterfalls, fields.'},
+  coast:{label:'Sunny days, sea & sky',photo:'beach',why:'Clean slide-film colour with strong blues. Best in bright sun: coast, travel, clear skies.'},
+  people:{label:'People & skin tones',photo:'portrait',why:'Gentler contrast that keeps skin natural. Portraits, family and travel candids.'},
+  street:{label:'Everyday travel & street',photo:'street',why:'All-round film colour for walking around in daylight.'},
+  warm:{label:'Golden hour & warm light',photo:'golden',why:'Warm, nostalgic tones. Shines at sunrise, sunset and in autumn.'},
+  night:{label:'Night, neon & indoor light',photo:'night',why:'Built for artificial light. Set the white balance it asks for, or Incandescent.'},
+  cine:{label:'Moody & cinematic',photo:'fog',why:'Muted or darker, with a film-still feel. Overcast days, fog and dusk.'},
+  airy:{label:'Bright & airy',photo:'food',why:'Light, soft and pastel. Cafés, food, flowers and window light.'},
+  cool:{label:'Cool tones, snow & ice',photo:'snow',why:'Cooler, cleaner colour that keeps snow white. Winter, glaciers and grey coasts.'},
+  bw:{label:'Black & white',photo:'stone',why:'Monochrome. Strong light and texture: architecture, street and faces.'},
+  flat:{label:'Flat, for editing later',photo:'glacier',why:'Low contrast that holds highlight and shadow detail for grading afterwards. Useful in harsh contrast like snow and ice.'},
+  tech:{label:'Tone-curve experiments',photo:'arcade',why:'Curve tests and starting points rather than finished looks. Good for building your own.'}
+};
+const SCENE_PHOTOS=[['waterfall','Waterfall'],['beach','Coast'],['portrait','Portrait'],['street','Street'],['golden','Golden hour'],['night','Neon night'],['fog','Fog'],['food','Food'],['snow','Snow'],['glacier','Glacier'],['stone','Stone'],['arcade','Arcade']];
+function suitOf(p){
+  const n=p.name.toLowerCase(),r=p.src==='piccon'?p.raw:(p.conv||{}),tags=p.tags;
+  const sat=num(r.sat),hue=num(r.hue),base=p.base||r.base;
+  if(tags.includes('T'))return 'tech';
+  if(tags.includes('B')||base==='Monochrome'||/\bbw\b|b&w|mono|noir|tri-?x|t-?max|hp5|neopan|pan f|apx|ortho|sepia|graphite|carbon|charcoal|binary/.test(n))return 'bw';
+  if(tags.includes('L')||/\bflat|log\b|cineflat|logc/.test(n))return 'flat';
+  if(/800t|chungking|neon|500t|tungsten|night|high ?iso|cinestill|eterna/.test(n))return 'night';
+  if(/portra|portrait|skin|pro 400h|reala|astia|kamiyu|160nc|\bnc\b|titanic/.test(n)||base==='Portrait')return 'people';
+  if(/velvia|ektar|highcontrast|bluesky|landscape|top gear|spooji|ektr|nature|forest|green/.test(n))return 'land';
+  if(/provia|ektachrome|e100|kodachrome|slide|fujichrome|chrome|x-?pro|\bpop\b|sunday|elitechrome|summer|beach|sea\b/.test(n))return 'coast';
+  if(/dream|morning|pure|milk|ultralight|wedding|fashion|p&s|photogenic|weekend|nostalgic print|fade|white lotus|soft|airy|pastel/.test(n))return 'airy';
+  if(/cine|movie|vision|dramatic|somber|melanchol|cuban|retrofy|silence|heather|cinema|moody|dusk|storm|shadow/.test(n))return 'cine';
+  if(/gold|warm|sandstorm|colorplus|ultramax|autumn|50d|kg200|kp800|400d|sunset|golden|amber/.test(n))return 'warm';
+  if(/bleach|denim|blue|silver|cool|winter|snow|\bice\b|frost/.test(n)||(base==='Neutral'&&hue!=null&&hue<=-2&&sat!=null&&sat<=-2))return 'cool';
+  if(/superia|lomo|agfa|konica|dispo|instant|leica|canon|pentax|d3s|d2x|negative|\bneg\b|optima|vista|centuria|solaris|ferrania|opticolour|vintage|analog|retro|toy/.test(n))return 'street';
+  if(base==='Vivid'||(sat!=null&&sat>=2))return 'land';
+  if(base==='Neutral'&&sat!=null&&sat<=-2)return 'cine';
+  return (p.src==='piccon'||p.conv)?'street':null;
+}
+function photoFor(p,big){if(PHOTO)return PHOTO;return p.scene?`photos/${big?'':'sm/'}${p.scene}.jpg`:null}
+/* NP3 files you sent me, converted the same way */
+const MINE=[{n:'Kodak Gold Nature',f:'Kodak-Gold-Nature.NP3'},{n:'Kodak Ektar Green',f:'Kodak Ektar Green.NP3'}];
+/* NP3 recipes already run through piccon.app's converter for you; the .NCP file sits in the camera-files folder */
+const CONVERTED={
+  'Kodak-Gold-Nature.NP3':{title:'Kodak Gold Nature',by:'Your file',hay:'kodak gold nature sun',
+    base:'Neutral',sh:'1',sat:'+3',hue:'−3',curve:'5 points',file:'PICCON02.NCP',
+    orig:'Neutral, sharpening +1, mid-range sharpening +1, clarity +0.5, custom tone curve, saturation +2.75, hue −2.75.',
+    note:'Strong but natural colour on a gentle Neutral base, with hue shifted so foliage and skies sit greener and bluer. A good everyday landscape look for sunny days. On the camera it lists as "Kodak-Sun-Nature", the name stored inside the file. It uses no Flexible Color, so the conversion is direct: quarter steps round to whole ones, and clarity and mid-range sharpening fold into sharpening.'},
+  'Kodak Ektar Green.NP3':{title:'Kodak Ektar Green',by:'Your file',hay:'kodak ektar green',
+    base:'Vivid',sh:'0',sat:'0',hue:'+2',curve:'4 points',file:'PICCON03.NCP',
+    orig:'Vivid, sharpening 0, mid-range sharpening 0, clarity 0, custom tone curve, saturation +0.25, hue +1.5.',
+    note:'Punchy Ektar-style colour on the Vivid base, nudged so greens read warmer and yellower. Suits forests, fields and moss under good light. It uses no Flexible Color, so the conversion is direct; only the quarter steps are rounded.'},
+  'Nature_Links.NP3':{title:'Nature by Links',by:'LinksPhotography',hay:'linksphotography links nature imaging cloud flexible color',
+    base:'Standard',sh:'2',sat:'+1',hue:'0',curve:'7 points',file:'PICCON01.NCP',
+    ic:'https://imagingcloud.nikon.com/recipe/release/detail/?id=01JAW72MB3K50GPYD0MPXSKM6D&sortType=0&recipe_lang=en',
+    orig:'Flexible Color, sharpening +2, mid-range sharpening +1, clarity +0.5, custom tone curve, saturation +18, Color Blender on blue. Shot on a Z6III with Auto white balance.',
+    note:'Made for daylight scenes, cloudy, sunny or foggy: green grass, blue skies and wood textures, with soft contrast and controlled saturation. piccon.app rates the NCP at about 2 levels (of 255) from the original on its sample photos, which is a close match. The blue tweak from Color Blender cannot be carried into an NCP.'}
+};
+function readout(p){
+  const r=p.raw;if(p.conv)return esc('As NCP: '+p.conv.base+' · Sh '+p.conv.sh+' · Sat '+p.conv.sat+' · Hue '+p.conv.hue+' · Curve '+p.conv.curve.replace(' points','p'));if(p.src!=='piccon')return esc(p.fmt+' · '+p.kind);
+  const parts=[r.base];if(r.sh!=null)parts.push('Sh '+r.sh);if(r.sat!=null)parts.push('Sat '+r.sat);if(r.hue!=null)parts.push('Hue '+r.hue);if(r.fx)parts.push('Filter '+r.fx);
+  if(r.curve)parts.push('Curve '+r.curve.replace(' points','p'));
+  return esc(parts.join(' · '));
+}
+function badges(p){
+  const out=[];
+  if(p.ready)out.push('<span class="badge b-ok">D300s ready</span>');else if(p.conv)out.push('<span class="badge b-ok">NCP made for you</span>');else out.push('<span class="badge b-warn">Convert to NCP</span>');
+  if(p.wbShift)out.push('<span class="badge b-amber">WB '+esc(p.raw.wbv||'shift')+'</span>');
+  if(p.base==='Portrait')out.push('<span class="badge b-plain">Needs Portrait base</span>');
+  return out.join('');
+}
+/* ---- slideshows: every look gets 6 best-match scenes, then all the others ---- */
+const SCENE_LABEL={waterfall:'Waterfall · Iceland',glacier:'Glacier lagoon · Iceland',coast2:'Coast road · Iceland',puffin:'Puffins · Iceland',beach:'Sunny coast · Japan',
+  harbour:'Harbour, dusk · Hong Kong',night:'Neon street · Hong Kong',nightcity:'City at night · Québec',street:'Street · Recife',cyclist:'Cyclist, blue sky · Recife',
+  portrait:'Portrait · market',portrait2:'Portrait · window light',portrait3:'Portrait · shade',golden:'Golden hour · lake',fog:'Morning fog · Finland',
+  snow:'Snowy peaks · Poland',autumn:'Park in autumn · New York',rose:'Rose · close-up',food:'Food · window light',stone:'Stone at sunset · Athens',arcade:'Market arcade · London'};
+const SETS={
+  land:['waterfall','glacier','coast2','puffin','autumn','beach'],coast:['beach','coast2','cyclist','harbour','rose','waterfall'],
+  people:['portrait','portrait2','portrait3','cyclist','street','golden'],street:['street','cyclist','harbour','portrait','autumn','arcade'],
+  warm:['golden','autumn','stone','portrait2','food','rose'],night:['night','nightcity','harbour','arcade','street','portrait'],
+  cine:['fog','golden','glacier','harbour','street','portrait2'],airy:['food','rose','portrait3','beach','autumn','arcade'],
+  cool:['snow','glacier','coast2','fog','beach','harbour'],bw:['stone','portrait2','street','arcade','cyclist','fog'],
+  flat:['glacier','snow','harbour','fog','portrait','golden'],tech:['arcade','stone','portrait','waterfall','night','food']};
+const ALL_SCENES=Object.keys(SCENE_LABEL);
+function slidesFor(p){
+  let best=(SETS[p.suit]||SETS.street).slice();
+  if(p.scene&&best[0]!==p.scene){best=[p.scene].concat(best.filter(k=>k!==p.scene)).slice(0,6)}
+  const list=best.concat(ALL_SCENES.filter(k=>!best.includes(k)));
+  return PHOTO?['mine'].concat(list):list;
+}
+const bestCount=()=>PHOTO?7:6;
+const sceneLabel=k=>k==='mine'?'Your photo':SCENE_LABEL[k];
+const sceneSrc=(k,big)=>k==='mine'?PHOTO:`photos/${big?'':'sm/'}${k}.jpg`;
+function lookStyle(p){return p.conv?filterCss({base:p.conv.base,sat:p.conv.sat,hue:p.conv.hue,b:''}):filterCss(p.raw)}
+const hasLook=p=>p.src==='piccon'||!!p.conv;
+const CARD_IDX=new Map();
+function cardFrame(p){
+  if(!hasLook(p))return frame(p);
+  const sl=slidesFor(p).slice(0,bestCount()),i=(CARD_IDX.get(p.id)||0)%sl.length,k=sl[i];
+  return `<div class="frame show"><img src="${sceneSrc(k,false)}" alt="${esc(p.name)} on ${esc(sceneLabel(k))}" style="${lookStyle(p)}" loading="lazy" decoding="async"><span class="fmt">${p.conv?'.NP3 → .NCP':'.NCP'}</span><span class="slabel">${esc(sceneLabel(k))}</span><span class="nav prev" role="button" tabindex="0" data-nav="-1" aria-label="Previous photo">‹</span><span class="nav next" role="button" tabindex="0" data-nav="1" aria-label="Next photo">›</span><span class="dots">${sl.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</span></div>`;
+}
+let DLG_SL=[],DLG_I=0,DLG_PLAY=null;
+function dlgShow(i){
+  const p=DLG;if(!p)return;DLG_I=(i+DLG_SL.length)%DLG_SL.length;const k=DLG_SL[DLG_I];
+  const best=DLG_I<bestCount();
+  $('#dlgFrame').innerHTML=`<div class="frame big"><img src="${sceneSrc(k,true)}" alt="${esc(p.name)} on ${esc(sceneLabel(k))}" style="${lookStyle(p)}"><span class="fmt">${p.conv?'.NP3 → .NCP':'.NCP'}</span><span class="slabel">${best?'<b>Best match</b> · ':''}${esc(sceneLabel(k))}</span><span class="count">${DLG_I+1} / ${DLG_SL.length}</span><button type="button" class="nav prev" data-dnav="-1" aria-label="Previous photo">‹</button><button type="button" class="nav next" data-dnav="1" aria-label="Next photo">›</button></div>`;
+  document.querySelectorAll('[data-slide]').forEach(b=>{const on=+b.dataset.slide===DLG_I;b.setAttribute('aria-pressed',on);if(on)b.scrollIntoView({block:'nearest',inline:'nearest'})});
+}
+function stopPlay(){if(DLG_PLAY){clearInterval(DLG_PLAY);DLG_PLAY=null}const b=$('#playBtn');if(b)b.textContent='▶ Play slideshow'}
+function frame(p,big,scene){
+  if(p.src==='piccon'||p.conv){
+    const st=p.conv?filterCss({base:p.conv.base,sat:p.conv.sat,hue:p.conv.hue,b:''}):filterCss(p.raw);
+    const src=scene?(scene==='mine'?PHOTO:`photos/${scene}.jpg`):photoFor(p,big);
+    const inner=src?`<img src="${src}" alt="" style="${st}" loading="lazy" decoding="async">`:`<svg viewBox="0 0 300 200" style="${st}" aria-hidden="true"><use href="#scene"/></svg>`;
+    return `<div class="frame">${inner}<span class="fmt">${p.conv?'.NP3 → .NCP':'.NCP'}</span></div>`;
+  }
+  return `<div class="frame"><div class="np3">.${esc(p.fmt)}<br>${esc(p.raw.f)}</div></div>`;
+}
+function matches(p){
+  if(state.src!=='all'&&p.src!==state.src)return false;
+  if(state.chip!=='all'&&!p.tags.includes(state.chip))return false;
+  if(state.onlyReady&&!p.ready&&!p.conv)return false;
+  if(state.noWB&&p.wbShift)return false;
+  if(state.base&&p.base!==state.base)return false;
+  if(state.suit&&p.suit!==state.suit)return false;
+  if(state.q){for(const w of state.q.split(/\s+/))if(w&&!p.hay.includes(w))return false}
+  return true;
+}
+function render(){
+  let list=ALL.filter(matches);
+  const by={name:(a,b)=>a.name.localeCompare(b.name),creator:(a,b)=>(a.by||'').localeCompare(b.by||'')||a.name.localeCompare(b.name),d300s:(a,b)=>(!!b.conv-!!a.conv)||((b.ready||!!b.conv)-(a.ready||!!a.conv))||(a.wbShift-b.wbShift)||a.name.localeCompare(b.name)}[state.sort];
+  list.sort(by);
+  $('#count').textContent=list.length+' of '+ALL.length+' profiles';
+  const g=$('#grid');
+  if(!list.length){g.innerHTML='<div class="empty" style="grid-column:1/-1">No profile matches these filters. Clear the search or pick another look.</div>';$('#moreBtn').hidden=true;return}
+  g.innerHTML=list.slice(0,state.limit).map(p=>`<div class="card" role="button" tabindex="0" data-id="${esc(p.id)}" aria-label="Open ${esc(p.name)}">${cardFrame(p)}<div class="card-body">${p.suit?`<div class="suit"><small>Best for</small>${esc(SCENES[p.suit].label)}</div>`:''}<div class="card-name">${esc(p.name)}</div><div class="card-by">${esc(p.by)}</div><div class="readout">${readout(p)}</div><div class="badges">${badges(p)}</div></div></div>`).join('');
+  $('#moreBtn').hidden=list.length<=state.limit;
+  $('#moreBtn').textContent='Show '+Math.min(60,list.length-state.limit)+' more';
+}
+/* card plan */
+let plan=[];try{plan=JSON.parse(localStorage.getItem('pca-plan')||'[]')}catch(e){plan=[]}
+function savePlan(){try{localStorage.setItem('pca-plan',JSON.stringify(plan))}catch(e){}}
+function renderPlan(){
+  const items=plan.map(id=>ALL.find(p=>p.id===id)).filter(Boolean);
+  $('#slots').innerHTML=Array.from({length:9},(_,i)=>{const p=items[i];return `<li><span class="sn">C-${i+1}</span><span class="nm">${p?esc(p.name):'<span style="color:var(--muted)">empty</span>'}</span>${p?`<button class="x" type="button" data-rm="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">×</button>`:''}</li>`}).join('');
+  $('#tree').textContent='CARD/\n└── NIKON/\n    └── CUSTOMPC/\n'+(items.length?items.map((p,i)=>'        '+(i===items.length-1?'└── ':'├── ')+'PICCON'+String(i+1).padStart(2,'0')+'.NCP  '+p.name).join('\n'):'        (add profiles to fill this)');
+}
+function openDlg(p){
+  const r=p.raw,inPlan=plan.includes(p.id);DLG=p;
+  let body='';
+  if(p.suit)body+=`<div class="bestfor"><small class="eyebrow">Best for</small><br><b>${esc(SCENES[p.suit].label)}</b><p>${esc(SCENES[p.suit].why)}</p></div>`;
+  if(p.src==='piccon'||p.conv){
+    const cur=PHOTO?'mine':p.scene;
+    const opts=(PHOTO?[['mine','Your photo']]:[]).concat(SCENE_PHOTOS);
+    void cur;void opts;
+  }
+  if(p.src==='piccon'){
+    const kv=[['Base',r.base],['Sharpening',r.sh],['Contrast',r.c??(r.cb?'Tone curve':null)],['Brightness',r.br??(r.cb?'Tone curve':null)],['Saturation',r.sat],['Hue',r.hue],['Filter',r.fx],['Toning',r.ton],['Tone curve',r.curve],['White balance',r.wbv]].filter(x=>x[1]!=null);
+    body+=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><span>${esc(v)}</span></div>`).join('')}</div>`;
+    body+=`<p class="note">${esc(r.b)}</p>`;
+    if(r.det)body+=`<p class="note" style="color:var(--muted)">${esc(r.det)}</p>`;
+    if(p.wbShift)body+=`<div class="callout">Set white balance on the camera to <b>${esc(r.wbv)}</b>. The look depends on it, and an NCP file can't store white balance.</div>`;
+    if(r.base==='Portrait')body+=`<div class="callout">This profile is built on the Portrait base. On D300-era bodies that is an optional Nikon Picture Control, so install it before loading this file.</div>`;
+    body+=`<div class="actions"><a class="btn btn-primary" href="${esc(p.url)}" target="_blank" rel="noopener">Open on piccon.app to download</a><a class="btn btn-link" href="https://piccon.app/editor" target="_blank" rel="noopener">Tune in editor</a><button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
+  }else{
+    body+=`<div class="kv"><div><small>Format</small><span>.${esc(r.fmt)}</span></div><div><small>Collection</small><span>${esc(r.col)}</span></div>${r.by?`<div><small>Creator</small><span>${esc(r.by)}</span></div>`:''}</div>`;
+    body+=`<p class="note">File <code>${esc(r.f)}</code>${r.sub?' in '+esc(r.sub):''}.</p>`;
+    if(p.conv){const c=p.conv;
+      body+=`<div class="kv"><div><small>NCP base</small><span>${esc(c.base)}</span></div><div><small>Sharpening</small><span>${esc(c.sh)}</span></div><div><small>Saturation</small><span>${esc(c.sat)}</span></div><div><small>Hue</small><span>${esc(c.hue)}</span></div><div><small>Tone curve</small><span>${esc(c.curve)}</span></div><div><small>White balance</small><span>Auto</span></div></div>`;
+      body+=`<p class="note">${esc(c.note)}</p><p class="note" style="color:var(--muted)">Original .NP3: ${esc(c.orig)}</p>`;
+      body+=`<div class="callout">Already converted to <b>${esc(c.file)}</b>. Put it in <b>NIKON/CUSTOMPC/</b> on your D300s card, then load it from Manage Picture Control. It also loads on any Z camera, including a Z7 II.</div>`;
+      body+=`<div class="actions"><a class="btn btn-primary" href="ncp/${esc(c.file)}" download="${esc(c.file)}">Download ${esc(c.file)}</a>${c.ic?`<a class="btn btn-primary" href="${esc(c.ic)}" target="_blank" rel="noopener">See it on Nikon Imaging Cloud</a>`:''}${r.u?`<a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">Original .NP3 on GitHub</a>`:''}<button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
+    }else if(p.ready){
+      body+=`<div class="callout">This is an NCP file, so it loads on the D300s as it is.</div>`;
+      body+=`<div class="actions"><a class="btn btn-primary" href="${esc(r.raw)}" target="_blank" rel="noopener">Download .${esc(r.fmt)}</a><a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">View on GitHub</a><button class="btn" type="button" data-plan="${esc(p.id)}">${inPlan?'Remove from card':'Add to card'}</button></div>`;
+    }else{
+      body+=`<div class="callout">NP3 is the Z-series format, so the D300s can't read this file. Convert it in two steps:
+        <ol style="margin:8px 0 0;padding-left:20px"><li><b>Download the .NP3</b> with the button below. It saves as <code>${esc(r.f)}</code> in your Downloads folder.</li><li><b>Open the converter</b> and drag that file onto it, or use Choose files. It gives you a PICCON01.NCP to download.</li></ol>
+        <div style="margin-top:6px">Color Blender, Color Grading and mid-range sharpening have no NCP equivalent, so expect a close match rather than an exact copy.</div></div>`;
+      body+=`<div class="actions"><a class="btn btn-primary" href="${esc(r.raw)}" target="_blank" rel="noopener">1 · Download .NP3</a><a class="btn btn-primary" href="https://piccon.app/np3-to-ncp" target="_blank" rel="noopener">2 · Open converter</a><a class="btn btn-link" href="${esc(r.u)}" target="_blank" rel="noopener">View on GitHub</a></div>`;
+    }
+  }
+  stopPlay();
+  const look=hasLook(p);
+  DLG_SL=look?slidesFor(p):[];
+  const strip=look?`<div class="showbar"><div class="strip">${DLG_SL.map((k,j)=>`<button type="button" data-slide="${j}" aria-pressed="${j===0}" title="${esc(sceneLabel(k))}"><img src="${sceneSrc(k,false)}" alt="" style="${lookStyle(p)}" loading="lazy">${j<bestCount()?'<span class="bm">Best</span>':''}</button>`).join('')}</div><div class="showctl"><button type="button" class="btn" id="playBtn">▶ Play slideshow</button><span class="cmp">← → keys or swipe to change photo. Press and hold to see it without the profile.</span></div></div>`:'';
+  $('#dlgInner').innerHTML=`<button class="x close" type="button" data-close aria-label="Close">×</button><div id="dlgFrame" class="dlg-show">${look?'':frame(p,true)}</div>${strip}<div class="dlg-head"><div class="eyebrow">${esc(p.kind)}</div><h3 id="dlgTitle">${esc(p.name)}</h3><div class="card-by">${esc(p.by)}</div><div class="badges" style="margin-top:8px">${badges(p)}</div></div><div class="dlg-body">${body}</div>`;
+  if(look)dlgShow(0);
+  const d=$('#dlg');if(!d.open)d.showModal();
+}
+document.addEventListener('click',e=>{
+  const nv=e.target.closest('[data-nav]');if(nv){e.stopPropagation();const c=nv.closest('.card'),p=ALL.find(x=>x.id===c.dataset.id),n=slidesFor(p).slice(0,bestCount()).length;
+    CARD_IDX.set(p.id,((CARD_IDX.get(p.id)||0)+(+nv.dataset.nav)+n)%n);const f=c.querySelector('.frame');f.outerHTML=cardFrame(p);return}
+  const dn=e.target.closest('[data-dnav]');if(dn){stopPlay();dlgShow(DLG_I+(+dn.dataset.dnav));return}
+  const ds=e.target.closest('[data-slide]');if(ds){stopPlay();dlgShow(+ds.dataset.slide);return}
+  if(e.target.closest('#playBtn')){if(DLG_PLAY){stopPlay()}else{DLG_PLAY=setInterval(()=>dlgShow(DLG_I+1),2200);$('#playBtn').textContent='❚❚ Pause'}return}
+  const c=e.target.closest('.card');if(c){openDlg(ALL.find(p=>p.id===c.dataset.id));return}
+  const pl=e.target.closest('[data-plan]');if(pl){const id=pl.dataset.plan;if(plan.includes(id))plan=plan.filter(x=>x!==id);else if(plan.length<9)plan.push(id);else{pl.textContent='Card is full (9)';return}savePlan();renderPlan();openDlg(ALL.find(p=>p.id===id));return}
+  const sc=e.target.closest('[data-scene]');if(sc&&DLG){$('#dlgFrame').innerHTML=frame(DLG,true,sc.dataset.scene);document.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',b===sc));return}
+  const rm=e.target.closest('[data-rm]');if(rm){plan=plan.filter(x=>x!==rm.dataset.rm);savePlan();renderPlan();return}
+  if(e.target.closest('[data-close]')||e.target.id==='dlg')$('#dlg').close();
+  const sb=e.target.closest('[data-src]');if(sb){state.src=sb.dataset.src;document.querySelectorAll('[data-src]').forEach(b=>b.setAttribute('aria-pressed',b===sb));state.limit=60;render()}
+  const ch=e.target.closest('[data-chip]');if(ch){state.chip=ch.dataset.chip;document.querySelectorAll('[data-chip]').forEach(b=>b.setAttribute('aria-pressed',b===ch));state.limit=60;render()}
+});
+document.addEventListener('keydown',e=>{
+  const d=$('#dlg');
+  if(d.open&&DLG_SL.length&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){stopPlay();dlgShow(DLG_I+(e.key==='ArrowRight'?1:-1));e.preventDefault();return}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-nav]')){e.preventDefault();e.target.click();return}
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('card')){e.preventDefault();openDlg(ALL.find(p=>p.id===e.target.dataset.id))}
+});
+let swX=null;
+document.addEventListener('touchstart',e=>{if(e.target.closest('#dlgFrame'))swX=e.touches[0].clientX},{passive:true});
+document.addEventListener('touchend',e=>{if(swX==null)return;const dx=e.changedTouches[0].clientX-swX;swX=null;if(Math.abs(dx)>40){stopPlay();dlgShow(DLG_I+(dx<0?1:-1))}},{passive:true});
+$('#dlg').addEventListener('close',()=>{stopPlay();DLG=null});
+$('#q').addEventListener('input',e=>{state.q=e.target.value.toLowerCase().trim();state.limit=60;render()});
+$('#onlyReady').addEventListener('change',e=>{state.onlyReady=e.target.checked;state.limit=60;render()});
+$('#noWB').addEventListener('change',e=>{state.noWB=e.target.checked;state.limit=60;render()});
+$('#base').addEventListener('change',e=>{state.base=e.target.value;state.limit=60;render()});
+$('#suit').addEventListener('change',e=>{state.suit=e.target.value;state.limit=60;render()});
+$('#sort').addEventListener('change',e=>{state.sort=e.target.value;render()});
+$('#moreBtn').addEventListener('click',()=>{state.limit+=60;render()});
+$('#chips').innerHTML=Object.entries(CHIP).map(([k,v])=>`<button type="button" class="chip" data-chip="${k}" aria-pressed="${k==='all'}">${v}</button>`).join('');
+
+fetch('profiles.json').then(r=>r.json()).then(data=>{
+  ALL=norm(data);restorePhoto();
+  const cnt={};ALL.forEach(p=>{if(p.suit)cnt[p.suit]=(cnt[p.suit]||0)+1});
+  $('#suit').insertAdjacentHTML('beforeend',Object.entries(SCENES).map(([k,v])=>`<option value="${k}">${esc(v.label)} (${cnt[k]||0})</option>`).join(''));
+  const ncp=ALL.filter(p=>p.ready).length,np3=ALL.length-ncp;
+  $('#stats').innerHTML=`<span><b>${ALL.length}</b> profiles</span><span><b>${ncp}</b> load on a D300s as-is</span><span><b>${np3}</b> NP3 to convert</span><span><b>${ALL.filter(p=>p.wbShift).length}</b> need a WB shift</span>`;
+  render();renderPlan();
+}).catch(()=>{$('#grid').innerHTML='<div class="empty">The profile list didn\'t load. Reload the page to try again.</div>';$('#stats').textContent=''});
+})();
+</script>
