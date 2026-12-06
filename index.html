@@ -253,7 +253,7 @@ footer{padding-block:0 40px;color:var(--muted);font-size:13px}
   <h2>Where these come from</h2>
   <p class="lede">The profiles above were indexed from the first two sources on 3 December 2026. The rest are tools and libraries you can browse yourself. None of these sites is affiliated with Nikon unless it says so.</p>
   <div class="srcgrid">
-    <div class="src"><h3>piccon.app</h3><p class="fmtline">263 profiles · .NCP · free</p><p>Community Picture Controls plus Nikon Z looks converted to NCP, each with a live preview, a tone-curve editor and a download. It also has an NP3-to-NCP converter.</p><a href="https://piccon.app/recipes" target="_blank" rel="noopener">Browse recipes</a><a href="https://piccon.app/np3-to-ncp" target="_blank" rel="noopener">NP3 → NCP converter</a></div>
+    <div class="src"><h3>piccon.app</h3><p class="fmtline">263 profiles · .NCP · free</p><p>Community Picture Controls plus Nikon Z looks converted to NCP, each with a live preview, a tone-curve editor and a download. It also has an NP3-to-NCP converter.</p><p>Built by <a href="https://neil.tesaluna.com" target="_blank" rel="noopener">Neil Tesaluna</a>. The recipe descriptions and settings shown here come from piccon.app under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; community recipes stay under their creators' terms. It's free; you can <a href="https://ko-fi.com/yukibend" target="_blank" rel="noopener">support it on Ko-fi</a>.</p><a href="https://piccon.app/recipes" target="_blank" rel="noopener">Browse recipes</a><a href="https://piccon.app/np3-to-ncp" target="_blank" rel="noopener">NP3 → NCP converter</a></div>
     <div class="src"><h3>Nikon-Recipes on GitHub</h3><p class="fmtline">279 files · mostly .NP3</p><p>The Nikon Creators program recipes, Nikon's Color Grading presets, and third-party creators such as Mark G Adams, Serban, Stephen Morais and Filmstill.</p><a href="https://github.com/shouryan01/Nikon-Recipes" target="_blank" rel="noopener">Open repository</a></div>
     <div class="src"><h3>Picture Control Playground</h3><p class="fmtline">editor · exports .NCP and .NP3</p><p>A browser editor with D300/D300S in its camera list. It can load settings, edit RGB curves and export a legacy-format NCP. Check its exports in Nikon software first.</p><a href="https://nikonpicturecontrol.com/" target="_blank" rel="noopener">Open editor</a></div>
     <div class="src"><h3>Picture Control Utility 2</h3><p class="fmtline">Nikon · official · .NCP</p><p>Nikon's own app for making and editing custom Picture Controls with tone curves. It supports the D300 series. Use it to open and check any downloaded file.</p><a href="https://downloadcenter.nikonimglib.com/en/download/sw/159.html" target="_blank" rel="noopener">Nikon download center</a></div>
@@ -308,7 +308,7 @@ footer{padding-block:0 40px;color:var(--muted);font-size:13px}
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><div style="position:relative" id="dlgInner"></div></dialog>
 
-<script src="ncpconv.js?v=4"></script>
+<script src="ncpconv.js?v=5"></script>
 <script>
 (function(){
 const CHIP={all:'All looks',K:'Kodak',F:'Fuji',O:'Other film',B:'Black & white',X:'Cinematic & moody',L:'Flat & log',M:'Camera looks',C:'Converted from Z',T:'Curves & tests',G:'Nikon colour grading'};
@@ -595,8 +595,8 @@ function renderPlan(){
   $('#slots').innerHTML=Array.from({length:9},(_,i)=>{const p=items[i];return `<li><span class="sn">C-${i+1}</span><span class="nm">${p?esc(p.name):'<span style="color:var(--muted)">empty</span>'}</span>${p?`<button class="x" type="button" data-rm="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">×</button>`:''}</li>`}).join('');
   $('#tree').textContent='CARD/\n└── NIKON/\n    └── CUSTOMPC/\n'+(items.length?items.map((p,i)=>'        '+(i===items.length-1?'└── ':'├── ')+slotName(i)+'  '+p.name).join('\n'):'        (add profiles to fill this)');
   const inZip=items.filter(fileUrl),manual=items.map((p,i)=>[p,i]).filter(([p])=>!fileUrl(p));
-  $('#zipBtn').disabled=!inZip.length;
-  $('#zipNote').innerHTML=!items.length?'':inZip.length===items.length?`All ${items.length} files go in the zip, already named for their slots.`:inZip.length?`${inZip.length} of ${items.length} go in the zip. Get the rest from piccon.app:`:'These all come from piccon.app, which makes each file in its own page. Get each one there:';
+  $('#zipBtn').disabled=!items.length;
+  $('#zipNote').innerHTML=!items.length?'':inZip.length===items.length?`All ${items.length} files go in the zip, already named for their slots.`:inZip.length?`${inZip.length} of ${items.length} go in the zip. The zip also has <b>get_piccon.py</b>, which fetches the rest from piccon.app for you (see CARD-PLAN.txt), or get them by hand:`:'These all come from piccon.app. The zip has <b>get_piccon.py</b>, which fetches them for you (see CARD-PLAN.txt), or get them by hand:';
   $('#getList').innerHTML=manual.length?'<ol class="getlist">'+manual.map(([p,i])=>`<li><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a><span>save as <code>${slotName(i)}</code></span></li>`).join('')+'</ol>':'';
 }
 function slotName(i){return 'PICCON'+String(i+1).padStart(2,'0')+'.NCP'}
@@ -645,7 +645,10 @@ async function downloadCard(){
       const o=await getNcp(p);how.push(o.exact?'':'  (converted from NP3, close match)');
       files.push({name:'NIKON/CUSTOMPC/'+slotName(i),data:o.data})}
     const list=items.map((p,i)=>slotName(i)+'  C-'+(i+1)+'  '+p.name+(fileUrl(p)?how[i]:'  (get from '+p.url+' and save it under this name)')).join('\r\n');
-    files.push({name:'CARD-PLAN.txt',data:new TextEncoder().encode('Copy the NIKON folder to the root of your card.\r\n\r\n'+list+'\r\n')});
+    const manual=items.some(p=>!fileUrl(p));let extra='';
+    if(manual){const r=await fetch('tools/get_piccon.py');if(r.ok){files.push({name:'get_piccon.py',data:new Uint8Array(await r.arrayBuffer())});
+      extra='\r\nTo fetch the piccon.app ones automatically (needs Google Chrome):\r\n  pip install playwright\r\n  python3 get_piccon.py .\r\nRun it inside this folder. It saves them into NIKON/CUSTOMPC under the names above.\r\n'}}
+    files.push({name:'CARD-PLAN.txt',data:new TextEncoder().encode('Copy the NIKON folder to the root of your card.\r\n\r\n'+list+'\r\n'+extra)});
     saveBlob(makeZip(files),'picture-controls-card.zip');
     btn.textContent='Download card (.zip)';
   }catch(e){btn.textContent='Couldn\'t get '+e.message+' — try again'}
@@ -738,7 +741,7 @@ $('#sort').addEventListener('change',e=>{state.sort=e.target.value;render()});
 $('#moreBtn').addEventListener('click',()=>{state.limit+=60;render()});
 $('#chips').innerHTML=Object.entries(CHIP).map(([k,v])=>`<button type="button" class="chip" data-chip="${k}" aria-pressed="${k==='all'}">${v}</button>`).join('');
 
-fetch('profiles.json?v=4').then(r=>r.json()).then(data=>{
+fetch('profiles.json?v=5').then(r=>r.json()).then(data=>{
   ALL=norm(data);restorePhoto();
   const cnt={};ALL.forEach(p=>{if(p.suit)cnt[p.suit]=(cnt[p.suit]||0)+1});
   $('#suit').insertAdjacentHTML('beforeend',Object.entries(SCENES).map(([k,v])=>`<option value="${k}">${esc(v.label)} (${cnt[k]||0})</option>`).join(''));
